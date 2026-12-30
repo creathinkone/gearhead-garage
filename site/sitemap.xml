@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The pages for the search engines: a new page on the site needs a line here. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://gearhead.dx9.eu/</loc></url>
+  <url><loc>https://gearhead.dx9.eu/play/</loc></url>
+  <url><loc>https://gearhead.dx9.eu/how-it-was-made.html</loc></url>
+</urlset>
