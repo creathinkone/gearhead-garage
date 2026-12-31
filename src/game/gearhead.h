@@ -107,6 +107,10 @@ public:
 	bool fixOriginalBugs() const { return _fixOriginalBugs; }
 	void setFixOriginalBugs(bool fix) { _fixOriginalBugs = fix; }
 
+	/** Option "extras": features the original does not have (diagnostics, barn finds) */
+	bool extras() const { return _extras; }
+	void setExtras(bool on) { _extras = on; }
+
 	/**
 	 * One pass of the main loop: pump input (and the automation script),
 	 * dispatch the frame's events, tick the root pane and present the screen.
@@ -212,6 +216,7 @@ private:
 	Console *_console;
 	GameVersion _version, _detectedVersion;
 	bool _fixOriginalBugs;
+	bool _extras = true;
 	bool _quitRequested;
 	bool _saveOnQuit;   ///< Alt+F4 (and closing the window) saves the mechanic
 	uint32 _startTime;

@@ -131,6 +131,7 @@ public:
 	float _purchaseCost;  ///< CAR_PURCHASECOST
 	int _careerNum;       ///< CAR_CAREERNUM
 	bool _isTop;          ///< CAR_ISTOP: fully restored, the ledger stops
+	int _diagnosed = 0;   ///< CAR_DIAGNOSED (extras): bit r = region r tested
 
 	std::vector<bool> _meshVisible;
 	std::vector<bool> _specVisible;

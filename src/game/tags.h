@@ -122,6 +122,7 @@ enum TagId {
 	kTag_CAR_CAREERNUM = 1505,
 	kTag_CAR_PART = 1506,
 	kTag_CAR_PAINTONTEX = 1507,
+	kTag_CAR_DIAGNOSED = 1520, ///< extras: bit r = region r diagnosed (not in the original)
 	kTag_DECAL_ID = 1600,
 	kTag_DECAL_COPIES = 1601,
 	kTag_JOB_ID = 1700,

@@ -274,6 +274,8 @@ public:
 	void onKeyDown(int key) override;
 	/** WorkShop_onTick, also run by the refresh event */
 	void onRefresh() override;
+	/** Extras: now and then a cheap wreck for the lot, rusty and missing parts */
+	void offerBarnFind(uint32 now);
 
 	CarView _carView;
 	PartsBin _bin;
@@ -294,6 +296,7 @@ private:
 	Tool *_tool;
 	TextBox _partInfo;
 	uint32 _lastJobTick;  ///< g_WorkShopLastJobTick
+	uint32 _nextBarnFind = 0; ///< extras: game time of the next barn find offer
 	bool _toolCursor;
 	bool _loaded;         ///< init() done
 };

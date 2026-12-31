@@ -148,6 +148,10 @@ void PauseMenu::build() {
 			e->setFixOriginalBugs(!e->fixOriginalBugs());
 			cfg.setBool("fix_original_bugs", e->fixOriginalBugs());
 		});
+		add(std::string("New features: ") + (e->extras() ? "On" : "Off"), true, "", [e, &cfg]() {
+			e->setExtras(!e->extras());
+			cfg.setBool("extras", e->extras());
+		});
 		if (Controls *c = e->_controls) {
 			const int ci = indexOf(kControlsNames, countOf(kControlsNames), c->setting());
 			add(std::string("Controls: ") + kControlsLabels[ci] + (ci == 0 ? format(" (%s)", Controls::profileName(c->profile())) : ""),

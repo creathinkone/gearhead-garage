@@ -547,6 +547,9 @@ bool GearheadEngine::run() {
 	cfg.registerDefault("gearhead_printablesnaps", false);
 	cfg.registerDefault("save_slot", -1);
 	_fixOriginalBugs = cfg.getBool("fix_original_bugs");
+	cfg.registerDefault("extras", true);
+	cfg.registerDefault("extras_barn_minutes", 10);
+	_extras = cfg.getBool("extras");
 	if (cfg.hasKey("gearhead_carid"))
 		_cmdCarId = cfg.getInt("gearhead_carid");
 	if (cfg.hasKey("gearhead_skill"))

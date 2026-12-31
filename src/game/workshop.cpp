@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/config.h"
 #include "game/auction.h"
 #include "game/base.h"
 #include "game/car.h"
@@ -136,12 +137,80 @@ void CarActionsPane::updateStates() {
 	}
 }
 
+// ---------------------------------------------------------------- extras: diagnostics
+
+namespace {
+
+struct DiagTest {
+	const char *what;
+	int cost, minutes;
+};
+const DiagTest kDiagTests[4] = {
+	{ "", 0, 0 },
+	{ "a compression and OBD test of the engine", 15, 20 },
+	{ "an inspection of the body for rust and damage", 5, 10 },
+	{ "a check of the running gear on the lift", 10, 15 },
+};
+const char *const kRegionNames[4] = { "", "engine", "body", "running gear" };
+
+// The regions Show Condition shows in tab @p tab (the job's legal ones)
+int conditionRegions(const Mechanic &m, int tab) {
+	int mask = 0;
+	for (int r = 1; r <= 3; r++)
+		if ((tab == 0 || tab == r) && (!m._job || m._job->legalModes[r]))
+			mask |= 1 << r;
+	return mask;
+}
+
+// Offers the tests of the @p missing regions; true when they were run
+bool askDiagnosis(Mechanic &m, CarInstance &car, int missing) {
+	int cost = 0, minutes = 0, count = 0;
+	std::string names;
+	for (int r = 1; r <= 3; r++) {
+		if (!(missing & (1 << r)))
+			continue;
+		cost += kDiagTests[r].cost;
+		minutes += kDiagTests[r].minutes;
+		names += std::string(count == 0 ? "" : (missing >> (r + 1)) ? ", " : " and ") + kRegionNames[r];
+		count++;
+	}
+	PreFabDialog *box = g_engine->_msgBox;
+	if (!m.canAfford(cost)) {
+		box->message("Diagnostics", format("You need $%d to find out what is wrong with this car.", cost), kDlgButtonOk);
+		return false;
+	}
+	const int single = count == 1 ? (missing & 2 ? 1 : missing & 4 ? 2 : 3) : 0;
+	const std::string what = single ? std::string("Run ") + kDiagTests[single].what + "?"
+	                                : "Run a full diagnosis of the " + names + "?";
+	if (!box->ask("Diagnostics", what + format(" It costs $%d and takes %d minutes.", cost, minutes), kDlgButtonOk,
+	              kDlgButtonCancel))
+		return false;
+	m._cash -= (float)cost;
+	car._repairCost += (float)cost;
+	car._repairTimeMs += minutes * 60000;
+	m._totalWorkTime += minutes * 60;
+	car._diagnosed |= missing;
+	m.drawCash();
+	box->message("Diagnostics", "Done. Hold Show Condition to see what is worn out.", kDlgButtonOk);
+	return true;
+}
+
+} // End of anonymous namespace
+
 void CarActionsPane::onShowConditionPress(Button */*b*/) {
 	// CarActions_showConditionPress
 	Mechanic *m = g_engine->_mechanic;
 	CarInstance *car = m->_car;
 	if (!car)
 		return;
+	// Extras: the condition of a region is unknown until it has been tested
+	if (g_engine->extras() && !m->isDev()) {
+		const int missing = conditionRegions(*m, g_engine->_workShop->_region) & ~car->_diagnosed;
+		if (missing) {
+			askDiagnosis(*m, *car, missing);
+			return;
+		}
+	}
 	for (uint i = 0; i < car->_parts.size(); i++) {
 		const Part *p = car->_parts[i];
 		const int mi = p->def->meshIndex;
@@ -680,7 +749,78 @@ void WorkShopScreen::onRefresh() {
 			_carView.setDirty(true);
 		}
 		g_engine->_jobEngine->update();
+		if (g_engine->extras())
+			offerBarnFind(now);
 	}
+}
+
+// ---------------------------------------------------------------- extras: barn finds
+
+namespace {
+
+const char *const kBarnTexts[] = {
+	"A farmer outside town is clearing out his barn. Under the hay there is an old %s, rusty and missing "
+	"parts. He wants $%d for it. Tow it to your Car Lot?",
+	"A widow is selling her late husband's project, a %s that has not moved in years. Nobody knows what "
+	"still works. $%d and it is yours. Tow it to your Car Lot?",
+	"A %s has been rotting in a field behind the scrapyard. The owner will let it go for $%d. Tow it to "
+	"your Car Lot?",
+};
+
+} // End of anonymous namespace
+
+void WorkShopScreen::offerBarnFind(uint32 now) {
+	Mechanic *m = g_engine->_mechanic;
+	if (!m || m->isDev() || m->_job || m->_autoJobRequest || m->numCars() >= kMaxLotCars)
+		return;
+	MsvcRandom &rnd = g_engine->_rnd;
+	const uint32 interval = (uint32)std::max(1, Core::config().getInt("extras_barn_minutes")) * 60000u;
+	if (_nextBarnFind == 0) {
+		_nextBarnFind = now + interval / 2 + (uint32)rnd.frand((float)(interval / 2));
+		return;
+	}
+	if (now < _nextBarnFind)
+		return;
+	_nextBarnFind = now + interval * 4 / 5 + (uint32)rnd.frand((float)(interval * 7 / 10));
+
+	// A model the skill allows, as at the auction (Auction_generateCar)
+	const std::vector<CarModel *> &models = g_engine->_cars.models();
+	if (models.empty())
+		return;
+	const int skill = skillLevel(m->_skillIndex).index;
+	CarModel *model = nullptr;
+	for (int tries = 0; tries < 100 && !model; tries++) {
+		const int id = models[(int)rnd.frand((float)models.size() - 0.001f)]->_id;
+		const CarModel *cd = g_engine->_cars.find(id, false);
+		if (cd && skill >= cd->_minSkill && !g_engine->_cars.isUnreadable(id))
+			model = g_engine->_cars.find(id, true);
+	}
+	if (!model)
+		return;
+	CarInstance *car = new CarInstance(model, rnd);
+	const float fraction = 0.35f + rnd.frand(0.4f);
+	const float spread = 0.5f + rnd.frand(0.7f);
+	const float centre = 0.3f + rnd.frand(0.9f);
+	car->randomize(centre, spread, fraction);
+	float value = 0.0f;
+	for (uint i = 0; i < car->_parts.size(); i++)
+		value += car->_parts[i]->value();
+	const int price = std::max(25, (int)(value * 0.3f) / 5 * 5);
+	const int text = (int)rnd.frand((float)countOf(kBarnTexts) - 0.001f);
+	if (!m->canAfford(price) ||
+	    !g_engine->_msgBox->ask("Barn Find", format(kBarnTexts[text], model->_name.c_str(), price), kDlgButtonOk,
+	                            kDlgButtonCancel)) {
+		delete car;
+		return;
+	}
+	// Into the lot: the car in the workshop stays where it is
+	CarInstance *current = m->_car;
+	PartsBank *bank = m->_bank;
+	m->buyCar(car, (float)price);
+	m->_car = current;
+	m->_bank = bank;
+	m->drawCash();
+	g_engine->_msgBox->message("Barn Find", "The car has been towed to your Car Lot.", kDlgButtonOk);
 }
 
 // ---------------------------------------------------------------- test helper

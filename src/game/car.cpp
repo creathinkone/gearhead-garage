@@ -260,6 +260,9 @@ void CarInstance::load(const TLVChunk &c) {
 		case kTag_CAR_CAREERNUM:
 			_careerNum = ch->asInt();
 			break;
+		case kTag_CAR_DIAGNOSED:
+			_diagnosed = ch->asInt();
+			break;
 		case kTag_CAR_PART: {
 			Part *p = loadPart(*ch);
 			if (p && p->modelId != _model->_id) {
@@ -297,6 +300,8 @@ void CarInstance::save(TLVWriter &w) const {
 	w.writeFloat(kTag_CAR_REPAIRCOST, _repairCost);
 	w.writeFloat(kTag_CAR_PURCHASECOST, _purchaseCost);
 	w.writeInt(kTag_CAR_CAREERNUM, _careerNum);
+	if (_diagnosed)
+		w.writeInt(kTag_CAR_DIAGNOSED, _diagnosed);
 	for (uint i = 0; i < _parts.size(); i++)
 		savePart(w, kTag_CAR_PART, *_parts[i]);
 	// TagWriter_writeTexture: the paint texture in the display format (RGB565)
